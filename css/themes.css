@@ -1,0 +1,197 @@
+/* Temas de Lector Suave.
+   Cada tema define los mismos tokens; la interfaz, el texto y el tinte del PDF se pintan solo con ellos.
+
+   Contraste texto/fondo (WCAG; AAA pide 7:1):
+     Papel 12,9 · Sepia 9,2 · Salvia 11,2 · Noche cálida 12,8 · Alto contraste 21 · Suave 7,4
+   Texto secundario (--muted) ≥ 4,5:1 en todos (AA). */
+
+/* ---------- Fuentes locales (licencia OFL, ver fonts/) ---------- */
+@font-face {
+  font-family: "Literata"; font-style: normal; font-weight: 200 900; font-display: swap;
+  src: url("../fonts/literata-latin-wght-normal.woff2") format("woff2-variations");
+}
+@font-face {
+  font-family: "Literata"; font-style: italic; font-weight: 200 900; font-display: swap;
+  src: url("../fonts/literata-latin-wght-italic.woff2") format("woff2-variations");
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("../fonts/atkinson-hyperlegible-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible"; font-style: italic; font-weight: 400; font-display: swap;
+  src: url("../fonts/atkinson-hyperlegible-latin-400-italic.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible"; font-style: normal; font-weight: 700; font-display: swap;
+  src: url("../fonts/atkinson-hyperlegible-latin-700-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible"; font-style: italic; font-weight: 700; font-display: swap;
+  src: url("../fonts/atkinson-hyperlegible-latin-700-italic.woff2") format("woff2");
+}
+
+/* ---------- Tipografía del modo lectura (la ajusta settings.js) ---------- */
+:root {
+  --font-serif: "Literata", "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-sans: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --read-font: var(--font-serif);
+  --read-size: 20px;
+  --read-lh: 1.65;
+  --measure: 68;          /* caracteres por línea */
+}
+
+/* ---------- Colores de subrayado (claros; Noche cálida los redefine) ---------- */
+:root {
+  --hl-idea: rgb(255 210 50 / .45);      /* idea clave: amarillo */
+  --hl-aplicar: rgb(110 195 110 / .40);  /* para aplicar: verde */
+  --hl-duda: rgb(240 120 145 / .38);     /* duda: rosa */
+  --hl-cita: rgb(110 155 240 / .38);     /* cita favorita: azul */
+  --hl-idea-solid: #D9A800;
+  --hl-aplicar-solid: #3F9A4A;
+  --hl-duda-solid: #D0587A;
+  --hl-cita-solid: #4A78D6;
+  --hl-blend: multiply;
+}
+[data-theme="noche"] {
+  --hl-idea: rgb(215 170 50 / .38);
+  --hl-aplicar: rgb(95 170 100 / .36);
+  --hl-duda: rgb(215 95 125 / .38);
+  --hl-cita: rgb(95 130 215 / .42);
+  --hl-idea-solid: #D9AA45;
+  --hl-aplicar-solid: #6DB277;
+  --hl-duda-solid: #E07C97;
+  --hl-cita-solid: #7FA0E6;
+  --hl-blend: normal;
+}
+
+/* ---------- Papel (día, predeterminado) ---------- */
+:root,
+[data-theme="papel"] {
+  --bg: #F8F4EC;
+  --fg: #2B2B2B;
+  --muted: #5F5A52;
+  --surface: #FFFDF8;
+  --surface-2: #EFE9DD;
+  --border: #E2DACB;
+  --accent: #8A5A2B;
+  --accent-fg: #FFFDF8;
+  --danger: #A33A2C;
+  --desk: #ECE6DA;        /* "mesa" detrás de las páginas del PDF */
+  --shadow: 0 1px 2px rgb(60 45 20 / .08), 0 4px 16px rgb(60 45 20 / .08);
+  --speak: rgb(222 170 70 / .28);   /* frase que se está leyendo */
+  /* Tinte del PDF: el papel blanco toma el color del fondo (multiply) */
+  --page-filter: none;
+  --tint-color: var(--bg);
+  --tint-blend: multiply;
+  --tint2-display: none;
+  color-scheme: light;
+}
+
+/* ---------- Sepia ---------- */
+[data-theme="sepia"] {
+  --bg: #F4ECD8;
+  --fg: #4A3A2A;
+  --muted: #6B5844;
+  --surface: #FAF4E6;
+  --surface-2: #EADFC6;
+  --border: #DDCFB2;
+  --accent: #8A5A2B;
+  --accent-fg: #FAF4E6;
+  --danger: #A33A2C;
+  --desk: #E9DEC4;
+  --shadow: 0 1px 2px rgb(74 58 42 / .1), 0 4px 16px rgb(74 58 42 / .1);
+  --speak: rgb(205 140 50 / .3);
+  --page-filter: none;
+  --tint-color: var(--bg);
+  --tint-blend: multiply;
+  --tint2-display: none;
+  color-scheme: light;
+}
+
+/* ---------- Salvia (verde claro) ---------- */
+[data-theme="salvia"] {
+  --bg: #E6EFE1;
+  --fg: #26332A;
+  --muted: #4E5E52;
+  --surface: #F0F5EC;
+  --surface-2: #D9E5D3;
+  --border: #C6D6BF;
+  --accent: #3F6B4A;
+  --accent-fg: #F0F5EC;
+  --danger: #A33A2C;
+  --desk: #D8E3D2;
+  --shadow: 0 1px 2px rgb(38 51 42 / .08), 0 4px 16px rgb(38 51 42 / .08);
+  --speak: rgb(200 175 70 / .32);
+  --page-filter: none;
+  --tint-color: var(--bg);
+  --tint-blend: multiply;
+  --tint2-display: none;
+  color-scheme: light;
+}
+
+/* ---------- Noche cálida ---------- */
+[data-theme="noche"] {
+  --bg: #1C1A17;
+  --fg: #E8DCC2;          /* blanco amarillento, nunca blanco puro */
+  --muted: #B3A88F;
+  --surface: #25221E;
+  --surface-2: #312D27;
+  --border: #3A352E;
+  --accent: #D9A866;
+  --accent-fg: #1C1A17;
+  --danger: #E07A5F;
+  --desk: #131210;
+  --shadow: 0 1px 2px rgb(0 0 0 / .4), 0 4px 16px rgb(0 0 0 / .35);
+  --speak: rgb(217 168 102 / .22);
+  /* PDF: se invierte (fondo oscuro), se gira el tono para que las fotos no queden "negativas",
+     el texto se tiñe crema (multiply) y el negro se levanta al fondo cálido (screen). */
+  --page-filter: invert(1) hue-rotate(180deg);
+  --tint-color: var(--fg);
+  --tint-blend: multiply;
+  --tint2-display: block;
+  --tint2-color: var(--bg);
+  color-scheme: dark;
+}
+
+/* ---------- Alto contraste ---------- */
+[data-theme="alto"] {
+  --bg: #FFFFFF;
+  --fg: #000000;
+  --muted: #404040;
+  --surface: #FFFFFF;
+  --surface-2: #EDEDED;
+  --border: #8A8A8A;
+  --accent: #0B4F9C;
+  --accent-fg: #FFFFFF;
+  --danger: #B00020;
+  --desk: #E4E4E4;
+  --shadow: 0 0 0 1px #8A8A8A;
+  --speak: rgb(255 215 0 / .45);
+  --page-filter: none;
+  --tint-color: transparent;
+  --tint-blend: normal;
+  --tint2-display: none;
+  color-scheme: light;
+}
+
+/* ---------- Suave (bajo contraste: más descansado, menos legible) ---------- */
+[data-theme="suave"] {
+  --bg: #ECEAE6;
+  --fg: #4A4A4A;
+  --muted: #6A6864;
+  --surface: #F3F1ED;
+  --surface-2: #E0DDD7;
+  --border: #D4D0C9;
+  --accent: #7A6A58;
+  --accent-fg: #F3F1ED;
+  --danger: #A33A2C;
+  --desk: #E1DED8;
+  --shadow: 0 1px 2px rgb(0 0 0 / .06), 0 4px 16px rgb(0 0 0 / .05);
+  --speak: rgb(200 170 110 / .3);
+  --page-filter: none;
+  --tint-color: var(--bg);
+  --tint-blend: multiply;
+  --tint2-display: none;
+  color-scheme: light;
+}

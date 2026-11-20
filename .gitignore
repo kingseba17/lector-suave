@@ -1,0 +1,14 @@
+# Tus libros y datos nunca se suben a GitHub
+*.pdf
+*.epub
+pdf-prueba/
+respaldos/
+lector-suave-respaldo*.json
+
+# Archivos del sistema y del editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+node_modules/
+.claude/settings.local.json
