@@ -400,3 +400,18 @@ ol.prefs-help { padding-left: 20px; }
   .lib-header .btn-primary { width: 40px; padding: 0; }
   .lib-header .btn-primary span { display: none; }
 }
+
+/* Voces neuronales (Piper) */
+.neural summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--accent); padding: 4px 0; }
+.neural-list { display: grid; gap: 8px; margin-top: 6px; }
+.neural-row {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 8px;
+  padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg);
+}
+.neural-info { display: flex; flex-direction: column; min-width: 0; }
+.neural-info b { font-size: 14px; }
+.neural-info small { font-size: 12px; color: var(--muted); }
+.neural-actions { display: flex; gap: 4px; align-items: center; }
+.neural-actions .btn { min-height: 32px; font-size: 13px; padding: 0 10px; }
+.neural-using { font-size: 13px; font-weight: 600; color: var(--accent); padding: 0 6px; }
+.neural-row progress { grid-column: 1 / -1; width: 100%; height: 6px; accent-color: var(--accent); }

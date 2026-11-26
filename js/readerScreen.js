@@ -15,7 +15,7 @@ import {
 } from './hlController.js';
 import {
   tts, onTts, setSequence, playFrom, pause, resume, stop as stopVoice, next as nextSentence, prev as prevSentence,
-  unlockAudio, setMediaSession,
+  unlockAudio, setMediaSession, warmVoice,
   setVoice, setRate, fillVoiceSelect, hasNaturalVoices, isIOS, isEdge, RATES,
 } from './tts.js';
 
@@ -72,6 +72,7 @@ export async function openReader(bookId, { highlight = null } = {}) {
     await setMode(mode, { initial: true });
     if (state?.token !== token) return;
     await loadHighlights(bookId);
+    warmVoice(); // si la voz elegida es neuronal, cargarla ya para que la primera frase salga rápido
     if (highlight) {
       setTimeout(() => goToHighlight(highlight), 150);
       // Quitar "?h=..." de la dirección: al recargar se vuelve a la última posición, no a la cita
@@ -325,6 +326,7 @@ async function togglePlay() {
   if (!tts.supported) { toast('Este navegador no tiene lector de voz'); return; }
   if (tts.playing) { pause(); return; }
   unlockAudio(); // iPhone: el audio tiene que empezar dentro del toque, antes de cualquier espera
+  if (!state.doc || !state.mode) { toast('Un momento: el libro todavía se está abriendo'); return; }
   if (state.book.hasText === false) { toast('Este PDF no tiene texto: necesita OCR para escucharlo', 5000); return; }
   if (state.mode !== 'flow') {
     await setMode('flow');

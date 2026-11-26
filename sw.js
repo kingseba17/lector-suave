@@ -4,11 +4,14 @@
 // - Con internet: pide siempre la versión nueva (así ves los cambios al publicar) y actualiza la copia.
 // - Sin internet (o si la red tarda más de unos segundos): usa la copia guardada.
 // - Las voces "Natural" en la nube (Azure) pasan directo: necesitan conexión.
+// - Las voces neuronales descargadas viven en la caché "lector-suave-voces" (las maneja js/piperWorker.js):
+//   nunca se borran al actualizar la app.
 //
 // Si cambias la lista de archivos o la forma de guardar, sube VERSION.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = `lector-suave-${VERSION}`;
 const RUNTIME = 'lector-suave-pdfjs-datos'; // cmaps y fuentes estándar de PDF.js (se guardan al usarlas)
+const KEEP = new Set([RUNTIME, 'lector-suave-voces']); // cachés que no se borran al actualizar
 const NETWORK_TIMEOUT_MS = 3500;
 
 const APP_FILES = [
@@ -29,6 +32,8 @@ const APP_FILES = [
   './js/library.js',
   './js/pdf.js',
   './js/pdfview.js',
+  './js/piper.js',
+  './js/piperWorker.js',
   './js/prefsPanel.js',
   './js/quoteList.js',
   './js/quotes.js',
@@ -38,6 +43,9 @@ const APP_FILES = [
   './js/ui.js',
   './vendor/pdfjs/pdf.min.mjs',
   './vendor/pdfjs/pdf.worker.min.mjs',
+  './vendor/onnxruntime/ort.wasm.min.mjs',
+  './vendor/onnxruntime/ort-wasm-simd-threaded.mjs',
+  './vendor/piper/piper_phonemize.mjs',
   './fonts/literata-latin-wght-normal.woff2',
   './fonts/literata-latin-wght-italic.woff2',
   './fonts/atkinson-hyperlegible-latin-400-normal.woff2',
@@ -64,7 +72,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     for (const key of await caches.keys()) {
-      if (key.startsWith('lector-suave-') && key !== CACHE && key !== RUNTIME) await caches.delete(key);
+      if (key.startsWith('lector-suave-') && key !== CACHE && !KEEP.has(key)) await caches.delete(key);
     }
     await self.clients.claim();
   })());
@@ -124,3 +132,4 @@ function withTimeout(promise, ms) {
     promise.then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
   });
 }
+

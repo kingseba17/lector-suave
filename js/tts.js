@@ -1,4 +1,4 @@
-// Lector de voz. Dos motores con los mismos controles:
+// Lector de voz. Tres motores con los mismos controles:
 //
 // 1) Voces del sistema (Web Speech API / speechSynthesis): Edge trae voces "Natural"; iPhone y Chrome no.
 //    - Lee frase por frase (utterances cortos): Chrome no corta textos largos y se puede resaltar la frase.
@@ -9,7 +9,11 @@
 //    disponibles en cualquier navegador, también en iPhone. Necesita tu clave de Azure (plan gratis F0).
 //    Cada frase se envía a Azure y vuelve como audio MP3; se piden las siguientes por adelantado.
 //    La clave queda solo en este navegador.
+//
+// 3) Voz neuronal Piper (gratis, dentro del dispositivo, también en iPhone): ver js/piper.js.
+//    Funciona igual que la nube (audio por frase), pero el audio se genera en el propio equipo.
 import * as db from './db.js';
+import * as piper from './piper.js';
 
 const MAX_CHUNK = 200;
 const synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
@@ -42,11 +46,12 @@ const REGION_ORDER = ['es-CL', 'es-MX', 'es-US', 'es-419', 'es-AR', 'es-CO', 'es
 // Voces "de juguete" de Apple (Eloquence y novedades): se dejan al final
 const NOVELTY = /\b(eddy|flo|grandma|grandpa|abuel[ao]|reed|rocko|sandy|shelley|bells|bubbles|jester|organ|trinoids|whisper|zarvox|bahh|boing|cellos|albert|fred|junior|kathy|ralph|superstar|wobble|good news|bad news)\b/i;
 
-export const isNatural = (v) => !!v && (v.cloud || /natural/i.test(v.name));
+export const isNatural = (v) => !!v && (v.cloud || v.piper || /natural/i.test(v.name));
 const quality = (v) => (/premium/i.test(v.voiceURI + v.name) ? 'Premium' : /(enhanced|mejorada)/i.test(v.voiceURI + v.name) ? 'Mejorada' : '');
 
 function rankVoice(v) {
   if (v.cloud) return REGION_ORDER.indexOf(v.lang) === -1 ? 50 : REGION_ORDER.indexOf(v.lang);
+  if (v.piper) return 60 + piper.PIPER_VOICES.indexOf(v.pv);
   const natural = /natural/i.test(v.name) ? 0 : 1;
   const q = quality(v) === 'Premium' ? 0 : quality(v) === 'Mejorada' ? 1 : 2;
   const r = REGION_ORDER.indexOf(v.lang.replace('_', '-'));
@@ -56,7 +61,7 @@ function rankVoice(v) {
 }
 
 export function voiceLabel(v) {
-  if (v.cloud) return `${v.label} · ${v.lang}`;
+  if (v.cloud || v.piper) return `${v.label} · ${v.lang}`;
   let name = v.name.replace(/^Microsoft\s+/i, '').replace(/\s+Online/i, '').replace(/\s*-\s*Spanish\s*/i, ' · ').replace(/[()]/g, '');
   name = name.replace(/\s*Natural\s*/i, ' (Natural) ').replace(/\s+/g, ' ').trim();
   const q = quality(v);
@@ -67,19 +72,32 @@ export function voiceLabel(v) {
 export const hasNaturalVoices = () => tts.voices.some(isNatural);
 
 let systemVoices = [];
+const piperVoiceObjs = new Map(); // un objeto fijo por voz (el selector compara por identidad)
+function piperVoice(pv) {
+  if (!piperVoiceObjs.has(pv.key)) {
+    piperVoiceObjs.set(pv.key, {
+      piper: true, pv, name: pv.key, voiceURI: `piper:${pv.key}`, lang: pv.lang,
+      label: `${pv.name} · ${pv.region} (neuronal, sin internet)`, localService: true,
+    });
+  }
+  return piperVoiceObjs.get(pv.key);
+}
+
 function loadVoices() {
   if (synth) {
     const es = synth.getVoices().filter((v) => /^es([-_]|$)/i.test(v.lang));
     // Safari a veces repite la misma voz: dejar una por voiceURI
     systemVoices = [...new Map(es.map((v) => [v.voiceURI, v])).values()];
   }
-  const all = [...cloud.voices, ...systemVoices].sort((a, b) => rankVoice(a) - rankVoice(b) || a.name.localeCompare(b.name));
+  const all = [...cloud.voices, ...piper.downloadedVoices().map(piperVoice), ...systemVoices].sort((a, b) => rankVoice(a) - rankVoice(b) || a.name.localeCompare(b.name));
   const changed = all.map((v) => v.voiceURI).join('|') !== tts.voices.map((v) => v.voiceURI).join('|');
   tts.voices = all;
-  if (!tts.voice || !all.includes(tts.voice)) {
-    tts.voice = all.find((v) => v.voiceURI === tts._savedVoice) || all[0] || null;
-  }
-  if (changed) emit('voices', tts.voices);
+  // La voz guardada puede aparecer después (las neuronales se revisan con un pequeño retraso)
+  const before = tts.voice;
+  const saved = all.find((v) => v.voiceURI === tts._savedVoice);
+  if (saved && tts.voice !== saved) tts.voice = saved;
+  else if (!tts.voice || !all.includes(tts.voice)) tts.voice = saved || all[0] || null;
+  if (changed || tts.voice !== before) emit('voices', tts.voices);
 }
 
 export async function initTts() {
@@ -88,6 +106,10 @@ export async function initTts() {
   await loadCloudConfig();
   loadVoices();
   synth?.addEventListener?.('voiceschanged', loadVoices);
+  if (piper.supported) {
+    piper.onPiperChange(loadVoices);
+    piper.refreshStatus(); // revisa qué voces neuronales ya están descargadas
+  }
   // Algunos navegadores cargan las voces tarde y no avisan: reintentar un par de veces
   for (const ms of [300, 1000, 2500]) setTimeout(loadVoices, ms);
 }
@@ -103,7 +125,8 @@ export function fillVoiceSelect(select) {
   select.disabled = false;
   const groups = [
     ['Natural en la nube (Azure)', tts.voices.filter((v) => v.cloud)],
-    ['Natural (necesitan internet)', tts.voices.filter((v) => !v.cloud && isNatural(v))],
+    ['Neuronales gratis (en este dispositivo)', tts.voices.filter((v) => v.piper)],
+    ['Natural (necesitan internet)', tts.voices.filter((v) => !v.cloud && !v.piper && isNatural(v))],
     ['Voces del dispositivo', tts.voices.filter((v) => !isNatural(v))],
   ].filter(([, list]) => list.length);
   for (const [label, list] of groups) {
@@ -121,7 +144,15 @@ export function setVoice(uri) {
   tts._savedVoice = uri;
   tts._fallback = false;
   db.setSetting('ttsVoice', uri);
+  emit('voices', tts.voices); // que todos los selectores muestren la voz elegida
+  clearCloudCache();
+  if (v.piper) piper.warm(v.pv); // cargar el modelo en memoria de inmediato
   if (tts.playing) restartCurrent();
+}
+
+/** Deja lista la voz neuronal elegida (se llama al abrir un libro). */
+export function warmVoice() {
+  if (tts.voice?.piper) piper.warm(tts.voice.pv);
 }
 
 export function setRate(rate) {
@@ -228,10 +259,14 @@ function cloudAudio(index) {
     if (!res.ok) { const err = new Error(`azure ${res.status}`); err.status = res.status; throw err; }
     return URL.createObjectURL(await res.blob());
   });
+  return remember(cacheKey, p);
+}
+
+/** Guarda un audio pedido; los más antiguos se liberan para no llenar la memoria. */
+function remember(cacheKey, p) {
   p.catch(() => cloudCache.delete(cacheKey));
   cloudCache.set(cacheKey, p);
-  // No guardar demasiados audios en memoria
-  if (cloudCache.size > 12) {
+  while (cloudCache.size > 30) {
     const [oldKey, oldP] = cloudCache.entries().next().value;
     cloudCache.delete(oldKey);
     oldP.then((u) => u && URL.revokeObjectURL(u)).catch(() => {});
@@ -241,23 +276,73 @@ function cloudAudio(index) {
 
 /** En iPhone el audio solo puede empezar dentro de un toque: se "desbloquea" con un silencio. */
 export function unlockAudio() {
-  if (!audio || !tts.voice?.cloud || audio.dataset.unlocked) return;
+  if (!audio || !(tts.voice?.cloud || tts.voice?.piper) || audio.dataset.unlocked) return;
   audio.src = SILENCE;
   audio.play().then(() => { audio.dataset.unlocked = '1'; }).catch(() => {});
 }
 
-async function speakCloud(gen) {
+/** Parte una frase en trozos cortos (en comas, punto y coma…) para que la voz neuronal empiece antes. */
+function piperChunks(text) {
+  const t = prepare(text);
+  if (t.length <= 90) return [t];
+  const out = [];
+  let cur = '';
+  for (const piece of t.split(/(?<=[,;:—])\s+/)) {
+    if (cur && (cur + ' ' + piece).length > 130 && cur.length >= 30) { out.push(cur); cur = piece; }
+    else cur = cur ? `${cur} ${piece}` : piece;
+  }
+  if (cur) out.push(cur);
+  // Trozos aún muy largos (sin comas): cortar en un espacio
+  return out.flatMap((c) => {
+    const parts = [];
+    while (c.length > 180) { const cut = c.lastIndexOf(' ', 150); parts.push(c.slice(0, cut)); c = c.slice(cut + 1); }
+    parts.push(c);
+    return parts;
+  });
+}
+
+/** Trozos de audio de la frase con la voz neuronal del dispositivo (Piper): lista de promesas de URL. */
+function piperParts(index) {
+  const item = tts.seq[index];
+  const v = tts.voice;
+  if (!item || !v?.piper) return [];
+  return piperChunks(item.text).map((text, k) => {
+    const cacheKey = `${index}#${k}|${v.voiceURI}|${tts.rate}`;
+    if (cloudCache.has(cacheKey)) return cloudCache.get(cacheKey);
+    return remember(cacheKey, piper.synthesize(v.pv, text, tts.rate).then((r) => URL.createObjectURL(r.blob)));
+  });
+}
+
+/** Audio de una frase como lista de trozos (la nube devuelve la frase entera en un solo trozo). */
+const audioParts = (index) => (tts.voice?.piper ? piperParts(index) : [cloudAudio(index)]);
+
+function speakCloud(gen) {
   const index = tts.index;
+  const parts = audioParts(index);
+  // Pedir las siguientes por adelantado (se preparan mientras suena esta)
+  const ahead = tts.voice?.piper ? 2 : 3;
+  for (let k = 1; k <= ahead; k++) audioParts(index + k).forEach((p) => p.catch(() => {}));
+  if (!parts.length) { advance(gen); return; }
+  playPart(gen, index, parts, 0);
+}
+
+async function playPart(gen, index, parts, k) {
   let url;
   try {
-    url = await cloudAudio(index);
+    url = await parts[k];
   } catch (err) {
-    if (gen !== tts._gen) return;
+    if (gen !== tts._gen || err?.message === 'cancelado') return;
     return cloudFailed(err);
   }
-  if (gen !== tts._gen || !url) return;
-  audio.onended = () => { if (gen === tts._gen) advance(gen); };
-  audio.onerror = () => { if (gen === tts._gen) advance(gen); };
+  if (gen !== tts._gen) return;
+  if (!url) { advance(gen); return; }
+  const next = () => {
+    if (gen !== tts._gen) return;
+    if (k + 1 < parts.length) playPart(gen, index, parts, k + 1);
+    else advance(gen);
+  };
+  audio.onended = next;
+  audio.onerror = next;
   audio.src = url;
   audio.dataset.index = String(index);
   audio.play().catch((err) => {
@@ -265,11 +350,12 @@ async function speakCloud(gen) {
     setPlaying(false);
     emit('state', false, 'Toca ▶ otra vez para empezar a escuchar');
   });
-  for (let k = 1; k <= 3; k++) cloudAudio(index + k).catch(() => {}); // pedir las siguientes por adelantado
 }
 
 function cloudFailed(err) {
-  const msg = err.status === 401 || err.status === 403 ? 'La clave de Azure no funciona'
+  if (tts.voice?.piper) console.warn('Voz neuronal:', err);
+  const msg = tts.voice?.piper ? 'No pude usar la voz neuronal'
+    : err.status === 401 || err.status === 403 ? 'La clave de Azure no funciona'
     : err.status === 429 ? 'Azure pidió esperar (límite del plan gratis)'
     : 'Sin conexión para la voz en la nube';
   const local = systemVoices.slice().sort((a, b) => rankVoice(a) - rankVoice(b))[0];
@@ -322,7 +408,8 @@ function chunks(text) {
 }
 
 // ---------- Reproducción ----------
-const usingCloud = () => !!tts.voice?.cloud && !tts._fallback && !!cloud.key;
+// ¿La voz actual se reproduce como audio (nube o neuronal) en vez de speechSynthesis?
+const usingCloud = () => !tts._fallback && ((!!tts.voice?.cloud && !!cloud.key) || !!tts.voice?.piper);
 
 /** Carga la lista de frases (una sola vez por libro). */
 export function setSequence(seq) {
@@ -332,8 +419,12 @@ export function setSequence(seq) {
   tts.index = -1;
 }
 
+/** Al saltar a otra parte, la voz neuronal descarta lo que tenía pendiente de generar. */
+const dropPending = () => { if (tts.voice?.piper) piper.cancelPending(); };
+
 export function playFrom(index) {
   if (!tts.seq.length) return;
+  if (index !== tts.index) dropPending();
   tts.index = Math.max(0, Math.min(index, tts.seq.length - 1));
   setPlaying(true);
   speakCurrent();
@@ -375,6 +466,7 @@ function jump(delta) {
   if (!tts.seq.length) return;
   const i = Math.max(0, Math.min(tts.seq.length - 1, (tts.index < 0 ? 0 : tts.index) + delta));
   tts.index = i;
+  dropPending();
   if (tts.playing) speakCurrent();
   else {
     audio?.removeAttribute('data-index');
@@ -382,7 +474,7 @@ function jump(delta) {
   }
 }
 
-function restartCurrent() { if (tts.index >= 0) speakCurrent(); }
+function restartCurrent() { if (tts.index >= 0) { dropPending(); speakCurrent(); } }
 
 function setPlaying(p) {
   if (tts.playing === p) return;

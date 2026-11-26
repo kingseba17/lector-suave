@@ -31,6 +31,14 @@ La guía paso a paso (git, GitHub Pages, instalar en Edge y en iPhone) está en
 - Funciona sin internet gracias al service worker (`sw.js`); solo las voces Natural necesitan conexión.
 - En iPhone: Safari → Compartir → **Agregar a pantalla de inicio**.
 
+## Voces
+
+- **Del sistema:** las que trae el navegador (en Edge, las «Natural»; en iPhone, Mónica y Paulina).
+- **Neuronales gratis (Aa → Voces neuronales gratis):** voces Piper en español que funcionan dentro del
+  dispositivo, también en iPhone y sin internet. La primera descarga trae el motor y una voz (~93 MB);
+  cada voz extra ~63 MB. Se guardan en la caché `lector-suave-voces`.
+- **Natural en la nube (Azure, opcional):** las mismas voces de Edge en cualquier equipo, con tu clave.
+
 ## PDFs de prueba
 
 ```powershell
@@ -55,7 +63,10 @@ Crea `pdf-prueba/libro-de-prueba.pdf` (texto normal) y `pdf-prueba/escaneo-de-pr
 | `js/extract.js` | Saca el texto del PDF: párrafos, frases, sin encabezados ni números de página |
 | `js/flowview.js` | Modo lectura (texto fluido) |
 | `js/readerScreen.js` | Pantalla del lector, cambio de modo y guardado automático |
-| `js/tts.js` | Voz: voces del sistema o Natural en la nube (Azure), lee frase por frase |
+| `js/tts.js` | Voz: voces del sistema, Natural en la nube (Azure) o neuronal en el dispositivo; lee frase por frase |
+| `js/piper.js` | Voces neuronales gratis (Piper): catálogo, descargas y pedir audio |
+| `js/piperWorker.js` | Motor de la voz neuronal, en segundo plano (ONNX Runtime + espeak-ng) |
+| `vendor/onnxruntime/`, `vendor/piper/` | Cargadores del motor de voz neuronal (ver `vendor/LICENCIAS.md`) |
 | `js/highlights.js` | Subrayados: guardar, ubicar en el texto y dibujar en ambos modos |
 | `js/hlController.js` | Menú flotante, notas, atajo H y panel "Mis citas" |
 | `js/quoteList.js` | Tarjeta de cita y filtros por color |
